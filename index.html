@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" id="mainHtml">
+<head>
+    <meta charset="UTF-8">
+    <title>Master Pro Smart System</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root { --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --primary: #1e3a8a; }
+        .dark-mode { --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --primary: #38bdf8; }
+        body { background-color: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; transition: 0.3s; }
+        .navbar { background: #1e3a8a; color: white; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1000; }
+        .nav-links button { background: none; border: none; color: white; padding: 10px; cursor: pointer; font-weight: bold; border-radius: 8px; font-size: 15px; }
+        .container { max-width: 1000px; margin: 20px auto; padding: 0 15px; }
+        .card { background: var(--card); padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .tab-content { display: none; } .active { display: block; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; border: 1px solid #cbd5e1; text-align: center; color: var(--text); }
+        th { background: #1e3a8a; color: white; }
+        input { background: var(--card); color: var(--text); border: 1px solid #cbd5e1; padding: 8px; border-radius: 5px; width: 90%; }
+        .btn { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; color: white; }
+        .btn-save { background: #059669; } .btn-pdf { background: #dc2626; }
+        .stat-box { background: var(--card); padding: 20px; border-radius: 10px; text-align: center; border-bottom: 4px solid #1e3a8a; }
+        .ai-box { background: #eff6ff; color: #1e3a8a; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-right: 5px solid #1e3a8a; }
+        .dark-mode .ai-box { background: #1e293b; color: #f1f5f9; }
+        @media print { .no-print { display: none !important; } th:nth-child(4), td:nth-child(4) { display: none; } }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar no-print">
+        <div class="nav-links">
+            <button onclick="showTab('dash')">📊 <span id="n1">التقارير</span></button>
+            <button onclick="showTab('create')">✍️ <span id="n2">فاتورة جديدة</span></button>
+            <button onclick="showTab('archive')">📂 <span id="n3">الأرشيف</span></button>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+            <button onclick="toggleDark()" style="font-size:18px;">🌓</button>
+            <button onclick="toggleLang()" id="langBtn" style="background:#fff; color:#1e3a8a; border-radius:4px; font-weight:bold; padding:4px 8px;">English</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div id="dash" class="tab-content active">
+            <div class="ai-box">
+                <h3 id="ai-t">🤖 المساعد الذكي</h3>
+                <p id="aiContent">جاري تحليل البيانات...</p>
+            </div>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:15px;">
+                <div class="stat-box"><p id="s1">مبيعات الشهر</p><h2 id="val-m">0.00</h2></div>
+                <div class="stat-box"><p id="s2">صافي الربح</p><h2 id="val-p" style="color:#059669;">0.00</h2></div>
+                <div class="stat-box"><p id="s3">إجمالي السنة</p><h2 id="val-y">0.00</h2></div>
+                <div class="stat-box"><p id="s4">عدد الفواتير</p><h2 id="val-c">0</h2></div>
+            </div>
+        </div>
+
+        <div id="create" class="tab-content">
+            <div class="card" id="printArea">
+                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #1e3a8a; padding-bottom:10px;">
+                    <h2 id="h-t">فاتورة مبيعات</h2>
+                    <input type="date" id="invDate">
+                </div>
+                <div style="margin:20px 0;">
+                    <label id="l1">اسم العميل:</label>
+                    <input type="text" id="clientName" style="width:95%;">
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th id="th1">الصنف</th>
+                            <th id="th2">الكمية</th>
+                            <th id="th3">البيع</th>
+                            <th id="th4" class="no-print">التكلفة</th>
+                            <th id="th5">المجموع</th>
+                            <th class="no-print">🗑️</th>
+                        </tr>
+                    </thead>
+                    <tbody id="itemsBody"></tbody>
+                </table>
+                <button onclick="addRow()" class="btn no-print" style="background:#64748b; margin-top:10px;" id="b1">+ إضافة صنف</button>
+                <div style="margin-top:20px; display:flex; justify-content:flex-end;">
+                    <div style="width:280px;">
+                        <div style="display:flex; justify-content:space-between;">
+                            <span id="l-disc">الخصم (%):</span>
+                            <input type="number" id="discount" value="0" oninput="calc()" style="width:60px;">
+                        </div>
+                        <div style="display:flex; justify-content:space-between; font-size:1.3rem; font-weight:bold; border-top:2px solid #1e3a8a; margin-top:10px; padding-top:5px;">
+                            <span id="l2">الإجمالي:</span>
+                            <span><span id="grandTotal">0.00</span> <small class="curr">ج.م</small></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="no-print" style="margin-top:20px; display:flex; gap:10px;">
+                <button onclick="saveInvoice()" class="btn btn-save">💾 <span id="b2">حفظ الفاتورة</span></button>
+                <button onclick="exportPDF()" class="btn btn-pdf">📄 <span id="b3">حفظ PDF</span></button>
+            </div>
+        </div>
+
+        <div id="archive" class="tab-content">
+            <div class="no-print" style="margin-bottom:15px; display:flex; gap:10px;">
+                <input type="text" id="sClient" oninput="search()" placeholder="بحث بالاسم...">
+                <button onclick="exportExcel()" class="btn" style="background:#166534;">📊 Excel</button>
+            </div>
+            <div class="card" style="padding:0; overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr><th id="ah1">التاريخ</th><th id="ah2">العميل</th><th id="ah3">المبلغ</th><th id="ah4">الربح</th><th class="no-print">حذف</th></tr>
+                    </thead>
+                    <tbody id="archiveBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let db = JSON.parse(localStorage.getItem('fatora_final_stable') || '[]');
+        let lang = 'ar';
+
+        const dict = {
+            ar: { n1:"التقارير", n2:"فاتورة جديدة", n3:"الأرشيف", "ai-t":"🤖 المساعد الذكي", s1:"مبيعات الشهر", s2:"صافي الربح", s3:"إجمالي السنة", s4:"عدد الفواتير", "h-t":"فاتورة مبيعات", l1:"اسم العميل:", l2:"الإجمالي:", "l-disc":"الخصم (%):", th1:"الصنف", th2:"الكمية", th3:"البيع", th4:"التكلفة", th5:"المجموع", b1:"+ إضافة صنف", b2:"حفظ الفاتورة", b3:"حفظ PDF", ah1:"التاريخ", ah2:"العميل", ah3:"المبلغ", ah4:"الربح", curr:"ج.م" },
+            en: { n1:"Dashboard", n2:"New Invoice", n3:"Archive", "ai-t":"🤖 AI Assistant", s1:"Monthly Sales", s2:"Net Profit", s3:"Yearly Total", s4:"Bills Count", "h-t":"Sales Invoice", l1:"Client Name:", l2:"Total:", "l-disc":"Discount (%):", th1:"Item", th2:"Qty", th3:"Price", th4:"Cost", th5:"Total", b1:"+ Add Item", b2:"Save Invoice", b3:"Save PDF", ah1:"Date", ah2:"Client", ah3:"Amount", ah4:"Profit", curr:"EGP" }
+        };
+
+        function showTab(id) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if(id === 'dash') { updateStats(); runAI(); }
+            if(id === 'archive') renderArchive(db);
+        }
+
+        function toggleLang() {
+            lang = (lang === 'ar') ? 'en' : 'ar';
+            document.getElementById('mainHtml').dir = (lang === 'ar') ? 'rtl' : 'ltr';
+            for (let id in dict[lang]) { 
+                let el = document.getElementById(id);
+                if(el) el.textContent = dict[lang][id]; 
+            }
+            document.getElementById('langBtn').innerText = (lang === 'ar') ? 'English' : 'العربية';
+            document.querySelectorAll('.curr').forEach(el => el.innerText = dict[lang].curr);
+            updateStats();
+        }
+
+        function toggleDark() { document.body.classList.toggle('dark-mode'); }
+
+        function addRow() {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><input type="text"></td>
+                <td><input type="number" value="1" oninput="calc()" class="qty"></td>
+                <td><input type="number" value="0" oninput="calc()" class="price"></td>
+                <td class="no-print"><input type="number" value="0" oninput="calc()" class="cost"></td>
+                <td class="row-total">0.00</td>
+                <td class="no-print"><button onclick="this.parentElement.parentElement.remove(); calc()">❌</button></td>
+            `;
+            document.getElementById('itemsBody').appendChild(tr);
+        }
+
+        function calc() {
+            let totalSales = 0, totalProfit = 0;
+            document.querySelectorAll('#itemsBody tr').forEach(tr => {
+                const q = parseFloat(tr.querySelector('.qty').value) || 0;
+                const p = parseFloat(tr.querySelector('.price').value) || 0;
+                const c = parseFloat(tr.querySelector('.cost').value) || 0;
+                tr.querySelector('.row-total').innerText = (q * p).toFixed(2);
+                totalSales += (q * p);
+                totalProfit += (q * (p - c));
+            });
+            const disc = parseFloat(document.getElementById('discount').value) || 0;
+            const final = totalSales - (totalSales * (disc/100));
+            document.getElementById('grandTotal').innerText = final.toFixed(2);
+            return { total: final, profit: totalProfit - (totalSales * (disc/100)) };
+        }
+
+        function saveInvoice() {
+            const name = document.getElementById('clientName').value;
+            if(!name) return alert("الاسم مطلوب");
+            const res = calc();
+            db.push({ id: Date.now(), client: name, date: document.getElementById('invDate').value, total: res.total, profit: res.profit });
+            localStorage.setItem('fatora_final_stable', JSON.stringify(db));
+            alert("تم الحفظ");
+            document.getElementById('clientName').value = '';
+            document.getElementById('itemsBody').innerHTML = '';
+            addRow(); updateStats();
+        }
+
+        function renderArchive(data) {
+            const body = document.getElementById('archiveBody'); body.innerHTML = '';
+            data.slice().reverse().forEach(inv => {
+                body.innerHTML += `<tr><td>${inv.date}</td><td>${inv.client}</td><td>${inv.total.toFixed(2)}</td><td style="color:green;font-weight:bold">${inv.profit.toFixed(2)}</td><td class="no-print"><button onclick="deleteInv(${inv.id})">🗑️</button></td></tr>`;
+            });
+        }
+
+        function deleteInv(id) { if(confirm("حذف؟")) { db = db.filter(i => i.id !== id); localStorage.setItem('fatora_final_stable', JSON.stringify(db)); renderArchive(db); updateStats(); } }
+
+        function updateStats() {
+            let m=0, y=0, p=0; const now = new Date();
+            db.forEach(i => {
+                const d = new Date(i.date);
+                if(d.getFullYear() === now.getFullYear()) {
+                    y += i.total;
+                    if(d.getMonth() === now.getMonth()) { m += i.total; p += i.profit; }
+                }
+            });
+            document.getElementById('val-m').innerText = m.toFixed(2);
+            document.getElementById('val-p').innerText = p.toFixed(2);
+            document.getElementById('val-y').innerText = y.toFixed(2);
+            document.getElementById('val-c').innerText = db.length;
+        }
+
+        function runAI() {
+            let p = parseFloat(document.getElementById('val-p').innerText);
+            const ai = document.getElementById('aiContent');
+            if(db.length === 0) ai.innerText = lang==='ar'?"أضف فواتير لتحليل الأرباح.":"Add invoices to analyze profit.";
+            else ai.innerText = (p > 0) ? (lang==='ar'?"🤖 الربح ممتاز! استمر.":"🤖 Profit is great! Keep going.") : (lang==='ar'?"🤖 انتبه للتكاليف!":"🤖 Watch your costs!");
+        }
+
+        function exportPDF() { 
+            const element = document.getElementById('printArea');
+            html2pdf().from(element).set({ margin: 10, filename: 'fatora.pdf', html2canvas: { scale: 2 } }).save(); 
+        }
+
+        function exportExcel() { 
+            const ws = XLSX.utils.json_to_sheet(db);
+            const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Sales");
+            XLSX.writeFile(wb, "Report.xlsx");
+        }
+
+        document.getElementById('invDate').valueAsDate = new Date();
+        addRow(); updateStats();
+    </script>
+</body>
+</html>
